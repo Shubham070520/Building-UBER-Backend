@@ -29,7 +29,7 @@ public class RideDto {
 
     private String otp;
 
-    private LocalDateTime statedAt;
+    private LocalDateTime startedAt;
 
     private LocalDateTime endedAt;
 }
