@@ -5,15 +5,18 @@ import com.shubh.uber.backend.project.uber.dto.RideDto;
 import com.shubh.uber.backend.project.uber.dto.RideRequestDto;
 import com.shubh.uber.backend.project.uber.dto.RiderDto;
 import com.shubh.uber.backend.project.uber.entities.*;
+import com.shubh.uber.backend.project.uber.entities.enums.PaymentMethod;
 import com.shubh.uber.backend.project.uber.entities.enums.RideRequestStatus;
 import com.shubh.uber.backend.project.uber.entities.enums.RideStatus;
 import com.shubh.uber.backend.project.uber.exceptions.ResourceNotFoundException;
+import com.shubh.uber.backend.project.uber.exceptions.RuntimeConflictException;
 import com.shubh.uber.backend.project.uber.repositories.RideRequestRepository;
 import com.shubh.uber.backend.project.uber.repositories.RiderRepository;
 import com.shubh.uber.backend.project.uber.services.DriverService;
 import com.shubh.uber.backend.project.uber.services.RatingService;
 import com.shubh.uber.backend.project.uber.services.RideService;
 import com.shubh.uber.backend.project.uber.services.RiderService;
+import com.shubh.uber.backend.project.uber.services.WalletService;
 import com.shubh.uber.backend.project.uber.strategies.RideStrategyManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +41,7 @@ public class RiderServiceImpl implements RiderService {
     private final RideService rideService;
     private final DriverService driverService;
     private final RatingService ratingService;
+    private final WalletService walletService;
 
     @Override
     @Transactional
@@ -49,6 +53,15 @@ public class RiderServiceImpl implements RiderService {
 
         Double fare = rideStrategyManager.rideFareCalculationStrategy().calculateFare(rideRequest);
         rideRequest.setFare(fare);
+
+        // A wallet ride is charged when it ends, so check the balance before the request is accepted.
+        if (PaymentMethod.WALLET.equals(rideRequest.getPaymentMethod())) {
+            double balance = walletService.findByUser(rider.getUser()).getBalance();
+            if (balance < fare) {
+                throw new RuntimeConflictException(String.format(
+                        "Insufficient wallet balance: %.2f available, %.2f needed for this ride", balance, fare));
+            }
+        }
 
         RideRequest savedRideRequest = rideRequestRepository.save(rideRequest);
 

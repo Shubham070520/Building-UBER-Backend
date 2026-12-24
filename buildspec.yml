@@ -13,13 +13,14 @@ phases:
   build:
     commands:
       - echo Building, Testing and packaging the application...
-      - mvn package
+      - cd uber
+      - mvn -B package
   post_build:
     commands:
       - echo Build, Testing and packaging completed.
 artifacts:
   files:
-    - target/*.jar
+    - uber/target/*.jar
   discard-paths: yes
 cache:
   paths:
