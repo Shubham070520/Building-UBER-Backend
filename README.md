@@ -633,7 +633,9 @@ cd uber
 .\mvnw.cmd spring-boot:run
 ```
 
-Then open `http://localhost:9090/swagger-ui/index.html`.
+Then open `http://localhost:9090/swagger-ui/index.html` (Swagger UI and `/v3/api-docs` are public; every other route except `/auth/**` needs a token).
+
+**Seeded demo data:** start with `--spring.profiles.active=prod` to load `data.sql` into a fresh schema. Every seeded user logs in with the password `password`. User 1 (`aarav@gmail.com`) is the ADMIN and a rider; users 2–40 are riders and drivers around Delhi. Every seeded user has a wallet. Because this profile seeds a known admin password, don't deploy it anywhere public.
 
 **Typical manual test flow**
 
@@ -658,13 +660,19 @@ cd uber
 | `UberApplicationTests` | Spring context loads |
 | `TestContainerConfiguration` | PostgreSQL Testcontainer for integration tests |
 | `AuthControllerTest` | Auth controller behaviour |
-| `AuthServiceImplTest` | Auth service logic / email sending |
+| `AuthServiceImplTest` | Auth service logic |
+| `RatingServiceImplTest` | Rating averages skip rides that are not rated yet |
+| `RiderServiceImplTest` | Wallet rides are refused when the balance can't cover the fare |
+| `DriverRepositoryTest` | Driver matching respects the 10 km / 15 km radius (PostGIS Testcontainer) |
+| `SwaggerAccessTest` | Swagger UI and API docs are public, rider routes still need a token |
+
+The Spring context tests start a PostGIS Testcontainer, so Docker must be running. Testcontainers 1.19.x speaks Docker API 1.32, which Docker Engine 25+ refuses; on a newer Docker, put `api.version=1.44` in `~/.docker-java.properties` or upgrade Testcontainers.
 
 ---
 
 ## 14. CI/CD
 
-`buildspec.yml` (AWS CodeBuild): Java Corretto 21 → Docker Hub login (`DOCKER_USERNAME` / `DOCKER_PASSWORD` env vars) → `mvn package` → publishes `target/*.jar` as the build artifact, with the Maven cache enabled.
+`buildspec.yml` (AWS CodeBuild): Java Corretto 21 → Docker Hub login (`DOCKER_USERNAME` / `DOCKER_PASSWORD` env vars) → `cd uber && mvn -B package` → publishes `uber/target/*.jar`. The tests use Testcontainers, so the CodeBuild project needs privileged mode (Docker) enabled as the build artifact, with the Maven cache enabled.
 
 ```mermaid
 flowchart LR
